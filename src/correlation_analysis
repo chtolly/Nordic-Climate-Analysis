@@ -1,0 +1,107 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from geopy.distance import distance
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import r2_score, mean_absolute_error
+
+def load_df():
+    return pd.read_csv("weather_2024.csv", parse_dates=["time"])
+
+# 1 — Predict Stockholm from Oslo
+def predict_stockholm(finaldf):
+    oslo = finaldf[finaldf["city"] == "Oslo"].set_index("time")
+    stockholm = finaldf[finaldf["city"] == "Stockholm"].set_index("time")
+    data = oslo.merge(stockholm, on="time", suffixes=("_oslo", "_stockholm"))
+
+    X = data[["temperature_2m_min_oslo", "temperature_2m_max_oslo", "precipitation_sum_oslo"]]
+    y = data["avg_2m_temp_stockholm"]
+
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+    model = RandomForestRegressor(random_state=42)
+    model.fit(X_train, y_train)
+    pred = model.predict(X_test)
+
+    print("R² (how well we predict):", round(r2_score(y_test, pred), 3))
+    print("Average error:", round(mean_absolute_error(y_test, pred), 2), "°C")
+
+    plt.figure(figsize=(7, 5))
+    plt.scatter(y_test, pred, color="orange", alpha=0.6)
+    plt.plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()], 'r--')
+    plt.xlabel("Actual Stockholm Avg Temp (°C)")
+    plt.ylabel("Predicted Stockholm Avg Temp (°C)")
+    plt.title("Actual vs Predicted Stockholm Avg Temperature")
+    plt.grid(True)
+    plt.show()
+
+# 2 — Spatial correlation
+def spatial_correlation(finaldf):
+    monthly_avg = finaldf.groupby(["city", "month"])["avg_2m_temp"].mean().unstack()
+    corr = monthly_avg.T.corr()
+    print(monthly_avg)
+
+    cities = {
+        "Oslo": (59.91, 10.75),
+        "Stockholm": (59.33, 18.06),
+        "Copenhagen": (55.68, 12.57),
+        "Helsinki": (60.17, 24.94),
+        "Reykjavik": (64.14, -21.94),
+        "Roros": (62.5747, 11.3841)
+    }
+
+    pairs = []
+    for c1 in cities:
+        for c2 in cities:
+            if c1 != c2:
+                d = distance(cities[c1], cities[c2]).km
+                pairs.append([c1, c2, d, corr.loc[c1, c2]])
+
+    corr_dist = pd.DataFrame(pairs, columns=["City 1", "City 2", "Distance (km)", "Temp correlation"])
+    print(corr_dist)
+
+    plt.figure(figsize=(7, 5))
+    plt.scatter(corr_dist["Distance (km)"], corr_dist["Temp correlation"], color="steelblue")
+    plt.xlabel("Distance between cities (km)")
+    plt.ylabel("Temperature correlation (r)")
+    plt.title("Do nearby cities have similar temperatures?")
+    plt.grid(True)
+    plt.show()
+
+# 3 — Reykjavik–Helsinki lag
+def reykjavik_helsinki_lag(finaldf):
+    reyk = finaldf[finaldf["city"] == "Reykjavik"].set_index("time")["avg_2m_temp"]
+    hels = finaldf[finaldf["city"] == "Helsinki"].set_index("time")["avg_2m_temp"]
+
+    max_lag = 14
+    best_corr = -1
+    best_lag = 0
+    corrs = []
+
+    for lag in range(-max_lag, max_lag + 1):
+        shifted = reyk.shift(lag)
+        corr = hels.corr(shifted)
+        corrs.append(corr)
+        if corr > best_corr:
+            best_corr = corr
+            best_lag = lag
+
+    print(f"Strongest correlation: {best_corr:.3f} when Helsinki lags Reykjavik by {best_lag} days")
+
+    plt.figure(figsize=(7, 5))
+    plt.plot(range(-max_lag, max_lag + 1), corrs, marker='o', color="purple")
+    plt.xlabel("Lag (days)")
+    plt.ylabel("Correlation")
+    plt.title("Reykjavik vs Helsinki Temperature Correlation at Different Lags")
+    plt.grid(True)
+    plt.show()
+
+def run_correlations():
+    df = load_df()
+    predict_stockholm(df)
+    spatial_correlation(df)
+    reykjavik_helsinki_lag(df)
+
+if __name__ == "__main__":
+    run_correlations()
