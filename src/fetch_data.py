@@ -1,3 +1,4 @@
+#this module fetches and processes historical weather data for Nordic cities
 import requests
 import pandas as pd
 

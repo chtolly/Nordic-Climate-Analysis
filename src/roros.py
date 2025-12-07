@@ -1,3 +1,4 @@
+#this module handles Roros temperature prediction using ML models
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -329,18 +330,18 @@ if __name__ == "__main__":
 
     out = run_roros()
 
-    print("\n=== Røros 2024 Prediction Accuracy Check ===")
+    print("\n Røros 2024 Prediction Accuracy Check")
     print(f"MAE: {out['mae']:.2f} °C")
     print(f"RMSE: {out['rmse']:.2f} °C")
     print(f"R² score: {out['r2']:.3f}")
 
-    print("\n=== FEATURE IMPORTANCE (Top 10)===")
+    print("\nFEATURE IMPORTANCE (Top 10)")
     print(out["feature_importance"].head(10))
 
-    print("\n=== Random Forest Sensitivity Test ===")
+    print("\n Random Forest Sensitivity Test ")
     print(out["sensitivity"])
 
-    print("\n=== Additional Models ===")
+    print("\n Additional Models")
     for m in out["additional_models"]:
         print(m, "→", out["additional_models"][m])
 

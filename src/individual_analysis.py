@@ -1,3 +1,4 @@
+#this module performs individual analysis on weather data for Nordic cities
 import pandas as pd
 import matplotlib.pyplot as plt
 #load dataframe
